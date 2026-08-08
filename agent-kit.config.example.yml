@@ -1,0 +1,34 @@
+# agent-kit configuration — copy to agent-kit.config.yml and edit.
+#
+# The kit is stack-agnostic. This file is the single place where you describe
+# YOUR repositories, so agents and hooks can resolve paths and toolchains
+# without any of that knowledge being hard-coded into the definitions.
+
+# Absolute path to the folder containing your repositories as siblings.
+# Leave empty to auto-resolve: $WORKSPACE_ROOT, else `dirname $(git rev-parse --show-toplevel)`.
+workspace_root: ""
+
+repos:
+  - name: backend-api
+    # Used by hooks to pick the right toolchain. Omit a key to skip that step.
+    lint: "npm run lint:fix"
+    typecheck: ""                 # no TS in this repo
+    test: "npm test"
+    migrations_dir: "db/migrations"
+
+  - name: web-frontend
+    lint: "npm run lint:fix"
+    typecheck: "npx tsc --noEmit"
+    test: "npm test"
+
+  - name: worker
+    lint: "ruff check --fix ."
+    typecheck: "mypy ."
+    test: "pytest"
+
+# Files an agent must never edit. Extends the built-in defaults in
+# hooks/protect-files.sh; supports glob-ish substring matching.
+protected_paths:
+  - "/.env"
+  - "/secrets/"
+  - "/infra/production/"

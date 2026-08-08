@@ -1,0 +1,88 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  definitions:
+    name: Definitions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Validate agent and skill definitions
+        run: python3 tools/validate_definitions.py --strict
+
+      - name: Test the validator
+        run: python3 tools/test_validate_definitions.py
+
+  shell:
+    name: Shell
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Syntax check
+        run: |
+          for f in hooks/*.sh scripts/*.sh tools/*.sh; do
+            bash -n "$f" || exit 1
+          done
+
+      - name: Executable bits
+        run: |
+          fail=0
+          for f in hooks/*.sh scripts/*.sh tools/*.sh; do
+            [ -x "$f" ] || { echo "not executable: $f"; fail=1; }
+          done
+          exit $fail
+
+      - name: ShellCheck
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
+          shellcheck -S warning hooks/*.sh scripts/*.sh tools/*.sh
+
+      - name: Hook behaviour tests
+        run: bash tools/test_hooks.sh
+
+  install:
+    name: Install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: workspace/agent-kit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Create sibling repositories
+        run: |
+          cd workspace
+          for r in backend-api web-frontend; do
+            mkdir -p "$r/src" && git -C "$r" init -q
+          done
+
+      - name: Run installer
+        run: bash workspace/agent-kit/scripts/install.sh
+
+      - name: Verify with doctor
+        run: |
+          cd workspace
+          WORKSPACE_ROOT="$PWD" bash agent-kit/scripts/doctor.sh
+
+  docs:
+    name: Docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Internal links resolve
+        run: python3 tools/check_links.py
